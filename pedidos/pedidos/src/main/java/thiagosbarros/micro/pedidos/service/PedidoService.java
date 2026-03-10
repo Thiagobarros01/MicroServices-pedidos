@@ -7,7 +7,6 @@ import org.springframework.transaction.annotation.Transactional;
 import thiagosbarros.micro.pedidos.client.ClienteClient;
 import thiagosbarros.micro.pedidos.client.ProdutoClient;
 import thiagosbarros.micro.pedidos.client.ServicoBancarioClient;
-import thiagosbarros.micro.pedidos.client.representation.ClienteRepresentation;
 import thiagosbarros.micro.pedidos.dto.NovoPedidoDto;
 import thiagosbarros.micro.pedidos.dto.RecebimentoCallbackDTO;
 import thiagosbarros.micro.pedidos.enums.StatusPedido;
@@ -17,6 +16,7 @@ import thiagosbarros.micro.pedidos.model.DadosPagamento;
 import thiagosbarros.micro.pedidos.model.ItemPedido;
 import thiagosbarros.micro.pedidos.model.Pedido;
 import thiagosbarros.micro.pedidos.publisher.dto.DetalhePedidoDTO;
+import thiagosbarros.micro.pedidos.publisher.dto.PagamentoPublisher;
 import thiagosbarros.micro.pedidos.publisher.dto.publisher.DetalhePedidoMapper;
 import thiagosbarros.micro.pedidos.repository.ItemPedidoRepository;
 import thiagosbarros.micro.pedidos.repository.PedidoRepository;
@@ -37,6 +37,8 @@ public class PedidoService {
     private final ClienteClient clienteClient;
     private final ProdutoClient produtoClient;
     private final DetalhePedidoMapper detalhePedidoMapper;
+
+    private final PagamentoPublisher pagamentoPublisher;
 
     @Transactional
     public Pedido criarPedido(NovoPedidoDto pedidoDto) {
@@ -64,13 +66,21 @@ public class PedidoService {
         }
         Pedido pedido = pedidoEncontrado.get();
         if(body.status()){
-            pedido.setStatus(StatusPedido.PAGO);
-            pedido.setChavePagamento(body.chavePagamento());
+            prepararEPublicarPedidoPago(body, pedido);
         }else{
             pedido.setStatus(StatusPedido.ERRO_PAGAMENTO);
             pedido.setObservacoes(body.observacoes());
         }
     }
+
+    private void prepararEPublicarPedidoPago(RecebimentoCallbackDTO body, Pedido pedido) {
+        pedido.setStatus(StatusPedido.PAGO);
+        pedido.setChavePagamento(body.chavePagamento());
+        carregarDadosCliente(pedido);
+        carregarItensPedido(pedido);
+        pagamentoPublisher.publish(pedido);
+    }
+
     @Transactional
     public void adicionarNovoPagamento(Long idPedido, String dados, TipoPagamento tipoPagamento){
 

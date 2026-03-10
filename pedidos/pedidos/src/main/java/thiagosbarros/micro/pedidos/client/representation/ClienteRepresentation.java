@@ -1,5 +1,8 @@
 package thiagosbarros.micro.pedidos.client.representation;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record ClienteRepresentation(
       Long idCliente,
       String nome,
